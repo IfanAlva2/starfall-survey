@@ -1,23 +1,77 @@
-// Screenshot staging: ?shot=title|start|cover|scan|win (with &seed=N) puts a
+// Screenshot staging: ?shot=title|cover|storm|fuel|win (with &seed=N) puts a
 // live game into the scene a screenshot wants, using the game's own state —
 // the ship, the planets, the log, the HUD — and then the frame is painted
 // twice and window.__shotReady is set for the screenshot tool. Nothing here
 // invents pixels: every staged scene is a real state of the real game.
+//
+// The four shots tell one run's story, in order:
+//   cover — mid-run at its most complete: low fuel, thrusting, a full log,
+//           a course set for the next world.
+//   storm — a scan answering the Ion Storm, the anomaly that changes a route.
+//   fuel  — fuel critical beside the storm: go around it, or through it?
+//   win   — the run done: every world surveyed, home again, the summary up.
 
 import { SHIP } from './config.js';
 import { addLog } from './discovery-log.js';
-import { bankSurvey, finishScore } from './resources.js';
+import { bankDiscovery, bankSurvey, finishScore } from './resources.js';
 import { surveyedCount } from './world.js';
+
+/**
+ * Seed exhaust particles and a drift trail behind the ship, so a staged
+ * thrust reads as thrust. Deterministic — no Math.random — so the shot is
+ * the same every time it is staged. Particles are newest last, the trail
+ * oldest first, matching what updateShip builds while the game runs.
+ */
+function seedThrust(ship, count = 12) {
+  const back = ship.angle + Math.PI;
+  ship.particles = [];
+  for (let i = 0; i < count; i++) {
+    const d = 18 + i * 9; // further back, older and fainter
+    const spread = (i % 3 - 1) * 0.22;
+    const a = back + spread;
+    ship.particles.push({
+      x: ship.x + Math.cos(a) * d,
+      y: ship.y + Math.sin(a) * d,
+      vx: 0,
+      vy: 0,
+      life: Math.max(0.08, 0.7 - i * 0.045),
+      max: 0.7,
+      r: 2.2 + (i % 3) * 1.1,
+    });
+  }
+  // A drift trail: where the ship has been, curving gently so it reads as
+  // a flown path, not a ruler line. Oldest first, newest (the ship) last.
+  const speed = Math.hypot(ship.vx, ship.vy) || 1;
+  const ux = ship.vx / speed;
+  const uy = ship.vy / speed;
+  ship.trail = [];
+  for (let i = 23; i >= 0; i--) {
+    const d = 30 + i * 22;
+    const curve = i * i * 0.35;
+    ship.trail.push({
+      x: ship.x - ux * d - uy * curve,
+      y: ship.y - uy * d + ux * curve,
+    });
+  }
+}
+
+/** A drift trail with no thrust: the ship coasting, saving fuel. */
+function seedDrift(ship) {
+  seedThrust(ship, 0);
+}
 
 /** Put `game` into the named scene. Returns false for an unknown scene. */
 export function stageShot(game, shot) {
   const { world, ship, resources, log } = game;
   const byId = (id) => world.planets.find((p) => p.id === id);
+  const aurel = byId('aurel');
   const brine = byId('brine');
   const cinder = byId('cinder');
-  const aurel = byId('aurel');
   const frostfall = byId('frostfall');
   const verdant = byId('verdant');
+  const storm = world.anomalies.find((a) => a.kind === 'storm');
+  const beacon = world.anomalies.find((a) => a.kind === 'relic');
+  const cache = world.anomalies.find((a) => a.kind === 'cache');
 
   if (shot === 'title') {
     game.screen = 'title';
@@ -25,33 +79,14 @@ export function stageShot(game, shot) {
     return true;
   }
 
-  if (shot === 'start') {
-    // Just launched: one world surveyed, Hearthgate behind, Brine ahead.
-    game.screen = 'play';
-    game.time = 74;
-    ship.x = world.home.x + 260;
-    ship.y = world.home.y - 120;
-    ship.vx = 60;
-    ship.vy = -40;
-    ship.angle = -0.9;
-    ship.waypoint = { x: brine.x, y: brine.y, label: 'BRINE' };
-    ship.target = 'brine';
-    aurel.surveyed = true;
-    aurel.scanned = true;
-    bankSurvey(resources, aurel);
-    resources.fuel = 88;
-    addLog(log, 12, 'Launched from Hearthgate. The Reach is open.', 'system');
-    addLog(log, 41, 'Scan: Aurel — dune seas, ore veins below.', 'scan');
-    addLog(log, 68, 'Surveyed Aurel: +8 ore, +6 data.', 'survey');
-    game.prompt = 'CLICK A PLANET TO SET A COURSE';
-    return true;
-  }
-
   if (shot === 'cover') {
-    // Mid-run, at its most complete: five worlds surveyed, a scan pulse
-    // leaving the ship beside Brine, a course set for Cinder, the log full.
+    // Mid-run, at its most complete — and at its tensest: four worlds
+    // surveyed, the Relic Beacon found, the Meridian scanned, the tank
+    // nearly dry, and the Vesper burning toward Cinder with Hearthgate
+    // behind her. Fuel 20 trips the low-fuel warning: the red frame and
+    // the alarm line are the decision, made visible.
     game.screen = 'play';
-    game.time = 277;
+    game.time = 340;
     for (const p of [aurel, brine, frostfall, verdant]) {
       p.scanned = true;
       if (!p.surveyed) {
@@ -60,21 +95,31 @@ export function stageShot(game, shot) {
       }
     }
     cinder.scanned = true;
-    resources.fuel = 62;
-    ship.x = brine.x - 260;
-    ship.y = brine.y + 190;
-    ship.vx = 120;
-    ship.vy = -70;
-    ship.angle = -0.6;
+    beacon.found = true;
+    beacon.used = true;
+    resources.data += 50;
+    bankDiscovery(resources, 40);
+    cache.found = true;
+    cache.used = true;
+    bankDiscovery(resources, 25); // the Meridian scan, her holds open
+    resources.fuel = 20;
+    // Thrusting toward Cinder: nose, velocity and waypoint all agree.
+    // The camera sits on the ship at a closer zoom, so the Vesper reads
+    // big and the sun is pushed behind the log panel at the bottom edge.
+    ship.x = 3900;
+    ship.y = 2700;
+    ship.vx = 150;
+    ship.vy = 150;
+    ship.angle = Math.atan2(cinder.y - ship.y, cinder.x - ship.x);
     ship.thrusting = true;
     ship.waypoint = { x: cinder.x, y: cinder.y, label: 'CINDER' };
     ship.target = 'cinder';
-    // Pull the camera back so Brine, Cinder, Aurel and Hearthgate all read
-    // in one frame, with the ship and her scan pulse in the middle — and
-    // keep Cinder clear of the minimap and the sun clear of the log panel.
-    game.camera.x = 3600;
+    seedThrust(ship);
+    // Brine, Cinder and Hearthgate all read in one frame, the ship near
+    // its centre; Aurel stays in the minimap, where the whole system shows.
+    game.camera.x = 3900;
     game.camera.y = 2700;
-    game.camera.zoom = 0.45;
+    game.camera.zoom = 0.62;
     game.scan.active = true;
     game.scan.t = 0.45;
     game.scan.x = ship.x;
@@ -82,17 +127,19 @@ export function stageShot(game, shot) {
     game.scan.radius = SHIP.scanRange * 0.55;
     addLog(log, 12, 'Launched from Hearthgate. The Reach is open.', 'system');
     addLog(log, 96, 'Surveyed Brine: +7 ore, +9 data.', 'survey');
-    addLog(log, 158, 'Scan: Frostfall — ice cores hold old weather.', 'scan');
+    addLog(log, 160, 'Found the Relic Beacon: +50 data.', 'anomaly');
     addLog(log, 211, 'Surveyed Verdant: +10 ore, +13 data.', 'survey');
-    addLog(log, 268, 'Scan: Cinder — rich ore veins, lava flows.', 'scan');
-    game.prompt = '[E] SURVEY CINDER — HOLD POSITION';
+    addLog(log, 298, 'Scan: SS Meridian — her holds are open.', 'scan');
+    game.prompt = 'LOW FUEL — CINDER, THEN HOME';
     return true;
   }
 
-  if (shot === 'scan') {
-    // The pulse at its widest around Cinder, the yield tag lit up.
+  if (shot === 'storm') {
+    // The scan answering the Ion Storm: the pulse at its widest, the storm
+    // cloud inside it, Frostfall scanned beside it. The ship holds
+    // position at the storm's edge — close enough to read it, not in it.
     game.screen = 'play';
-    game.time = 190;
+    game.time = 222;
     for (const p of [aurel, brine]) {
       p.scanned = true;
       if (!p.surveyed) {
@@ -100,16 +147,25 @@ export function stageShot(game, shot) {
         bankSurvey(resources, p);
       }
     }
-    cinder.scanned = true;
-    resources.fuel = 74;
-    ship.x = cinder.x - 330;
-    ship.y = cinder.y + 120;
-    ship.vx = 80;
-    ship.vy = -30;
-    ship.angle = -0.35;
-    // Center the camera on the ship so the pulse and Cinder are both in frame.
-    game.camera.x = ship.x;
-    game.camera.y = ship.y;
+    frostfall.scanned = true;
+    bankDiscovery(resources, 25); // the Frostfall scan
+    storm.found = true;
+    resources.fuel = 54;
+    ship.x = 3350;
+    ship.y = 3800;
+    ship.vx = 20;
+    ship.vy = 0;
+    ship.angle = Math.atan2(storm.y - ship.y, storm.x - ship.x);
+    ship.thrusting = false;
+    ship.waypoint = null;
+    ship.target = null;
+    seedDrift(ship);
+    // Close in on the storm: the cloud fills the frame, the ship at its
+    // edge, Frostfall beside it, the sun out of frame above. The camera
+    // sits a touch low so the sun's label clears the top edge entirely.
+    game.camera.x = 3400;
+    game.camera.y = 3860;
+    game.camera.zoom = 0.8;
     game.scan.active = true;
     game.scan.t = 0.85;
     game.scan.x = ship.x;
@@ -118,8 +174,53 @@ export function stageShot(game, shot) {
     addLog(log, 12, 'Launched from Hearthgate. The Reach is open.', 'system');
     addLog(log, 88, 'Surveyed Aurel: +8 ore, +6 data.', 'survey');
     addLog(log, 141, 'Surveyed Brine: +7 ore, +9 data.', 'survey');
-    addLog(log, 186, 'Scan: Cinder — rich ore veins, lava flows.', 'scan');
-    game.prompt = 'SCAN ANSWERED — CINDER YIELDS ORE 14 · DATA 7';
+    addLog(log, 186, 'Scan: Frostfall — ice cores hold old weather.', 'scan');
+    addLog(log, 222, 'Scan: Ion Storm — charged clouds. Keep clear.', 'warn');
+    game.prompt = 'SCAN ANSWERED — ION STORM: KEEP CLEAR';
+    return true;
+  }
+
+  if (shot === 'fuel') {
+    // Fuel critical beside the storm: fourteen left, four worlds surveyed,
+    // Frostfall ahead — and the dashed route to her cuts the storm's edge.
+    // Around it costs fuel the tank does not have; through it drinks fuel
+    // too. The red frame is the choice.
+    game.screen = 'play';
+    game.time = 280;
+    for (const p of [aurel, brine, cinder, verdant]) {
+      p.scanned = true;
+      if (!p.surveyed) {
+        p.surveyed = true;
+        bankSurvey(resources, p);
+      }
+    }
+    frostfall.scanned = true;
+    storm.found = true;
+    bankDiscovery(resources, 25); // the storm scan that found it
+    resources.fuel = 14;
+    ship.x = 3700;
+    ship.y = 4100;
+    ship.vx = -60;
+    ship.vy = -18;
+    ship.angle = Math.atan2(frostfall.y - ship.y, frostfall.x - ship.x);
+    ship.thrusting = false;
+    ship.waypoint = { x: frostfall.x, y: frostfall.y, label: 'FROSTFALL' };
+    ship.target = 'frostfall';
+    seedDrift(ship);
+    // The action sits south of the storm, away from the sun: ship right,
+    // storm centre, Frostfall left, the route reading across. Zephyr and
+    // Umbra are out of frame at this zoom; the sun's core is out above.
+    // A closer zoom than round 1 (0.72, not 0.65) so the Vesper reads
+    // bigger in this wide shot; the camera sits nearer the ship.
+    game.camera.x = 3300;
+    game.camera.y = 4100;
+    game.camera.zoom = 0.72;
+    addLog(log, 12, 'Launched from Hearthgate. The Reach is open.', 'system');
+    addLog(log, 96, 'Surveyed Brine: +7 ore, +9 data.', 'survey');
+    addLog(log, 158, 'Surveyed Cinder: +14 ore, +7 data.', 'survey');
+    addLog(log, 211, 'Scan: Ion Storm — charged clouds. Keep clear.', 'warn');
+    addLog(log, 268, 'Surveyed Verdant: +10 ore, +13 data.', 'survey');
+    game.prompt = 'FUEL 14 — AROUND OR THROUGH THE STORM?';
     return true;
   }
 

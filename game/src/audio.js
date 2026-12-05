@@ -1,4 +1,4 @@
-// The Kestrel's voice: every sound is synthesized with WebAudio, no files.
+// The Vesper's voice: every sound is synthesized with WebAudio, no files.
 // Thrust is looped noise through a low-pass filter; scans, discoveries and
 // docks are short oscillator phrases. Nothing here loads anything, and the
 // audio context is only created after a first key or click (browsers insist).

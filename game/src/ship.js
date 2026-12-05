@@ -1,4 +1,4 @@
-// The Kestrel: where she is, where she is going, and how thrust and drift
+// The Vesper: where she is, where she is going, and how thrust and drift
 // move her. The ship flies with inertia — thrust changes velocity, it does
 // not set it — so a route is a decision about when to burn and when to coast.
 

@@ -1,4 +1,4 @@
-// The Vela Reach as a living state: the fixed map from config.js plus the
+// The Halcyon Deep as a living state: the fixed map from config.js plus the
 // run-time facts — what has been scanned, what has been surveyed, which
 // anomaly has been found — and the helpers that answer "what is near here?".
 

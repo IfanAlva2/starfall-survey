@@ -6,7 +6,7 @@
 //
 // ?seed=N fixes the sky. ?shot=title|start|cover|scan|win (with &seed=N)
 // stages that scene instead of running the loop, paints it twice and sets
-// window.__shotReady for a screenshot. window.__kestrel exposes the live
+// window.__shotReady for a screenshot. window.__vesper exposes the live
 // state for play-testing: screen, fuel, holds, score, survey count, ship.
 
 import { SHIP, VIEW_H, VIEW_W, WORLD_CENTER } from './config.js';
@@ -171,7 +171,7 @@ function strandRun() {
   haltShip(game.ship);
   game.screen = 'over';
   playLose(game.audio);
-  addLog(game.log, game.time, 'Out of fuel. The Kestrel drifts silent.', 'warn');
+  addLog(game.log, game.time, 'Out of fuel. The Vesper drifts silent.', 'warn');
   setStatus('Out of fuel. Press Enter to fly again.');
 }
 
@@ -359,7 +359,7 @@ let lastNow = 0;
 /** The live state, for play-testing from the browser console. */
 function exposeDebug() {
   window.__game = game;
-  window.__kestrel = {
+  window.__vesper = {
     screen: game.screen,
     time: Math.round(game.time * 10) / 10,
     fuel: Math.round(game.resources.fuel * 10) / 10,
@@ -385,7 +385,7 @@ if (shot) {
   exposeDebug();
   window.__shotReady = true;
 } else {
-  addLog(game.log, 0, 'Starfall Survey — a survey run in the Vela Reach.', 'system');
+  addLog(game.log, 0, 'Starfall Survey — a survey run in the Halcyon Deep.', 'system');
   requestAnimationFrame((now) => {
     lastNow = now;
     requestAnimationFrame(frame);

@@ -4,9 +4,9 @@
 [![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/IfanAlva2/starfall-survey/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200/leaderboard)
 [![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/IfanAlva2/starfall-survey/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
 
-A 2D space exploration game in the fictional Vela Reach system, built for the [make.fun bounty "Make the best space exploration game"](https://make.fun/bounty/best-space-exploration-game-20261204-1200).
+A 2D space exploration game in the fictional Halcyon Deep system, built for the [make.fun bounty "Make the best space exploration game"](https://make.fun/bounty/best-space-exploration-game-20261204-1200).
 
-Pilot the survey ship **Kestrel** across 8 planets — Aurel, Brine, Cinder, Frostfall, Verdant, Umbra, Zephyr, Hollow — plus home station Hearthgate and the derelict SS Meridian. Thrust with drift physics, scan planets, survey them for ore and data, and dock home before your fuel runs out. Survey all 8 worlds and return to Hearthgate to win.
+Pilot the survey ship **Vesper** across 8 planets — Aurel, Brine, Cinder, Frostfall, Verdant, Umbra, Zephyr, Hollow — plus home station Hearthgate and the derelict SS Meridian. Thrust with drift physics, scan planets, survey them for ore and data, and dock home before your fuel runs out. Survey all 8 worlds and return to Hearthgate to win.
 
 ## Play
 

@@ -1,5 +1,5 @@
 // Everything the eye sees, in one place: the starfield and the sun, the
-// eight worlds and their rings and moons, the Kestrel and her exhaust, the
+// eight worlds and their rings and moons, the Vesper and her exhaust, the
 // scan pulse, the HUD with its fuel gauge and discovery log, the minimap,
 // and the four screens — title, paused, out of fuel, survey complete.
 // The renderer only paints; it never changes the game.
@@ -130,7 +130,7 @@ function drawSun(ctx, world, camera) {
   ctx.fillStyle = COLORS.hudDim;
   ctx.font = HUD_SMALL;
   ctx.textAlign = 'center';
-  ctx.fillText('VELA PRIME', p.x, p.y + r + 16);
+  ctx.fillText('HALCYON PRIME', p.x, p.y + r + 16);
 }
 
 function drawAnomalies(ctx, world, camera, time) {
@@ -141,13 +141,13 @@ function drawAnomalies(ctx, world, camera, time) {
     if (a.kind === 'storm') {
       const pulse = 0.5 + 0.5 * Math.sin(time * 2.2);
       const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-      grad.addColorStop(0, `rgba(192, 127, 255, ${0.16 + 0.1 * pulse})`);
+      grad.addColorStop(0, `rgba(192, 127, 255, ${0.3 + 0.12 * pulse})`);
       grad.addColorStop(1, 'rgba(192, 127, 255, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(192, 127, 255, 0.55)';
+      ctx.strokeStyle = 'rgba(192, 127, 255, 0.7)';
       ctx.setLineDash([8, 7]);
       ctx.beginPath();
       ctx.arc(p.x, p.y, r, time * 0.4, time * 0.4 + Math.PI * 2);
@@ -219,6 +219,236 @@ function drawStations(ctx, world, camera) {
   }
 }
 
+// Surface detail, one look per world: each planet reads as a place, not a
+// ball of colour. Everything here is fixed per planet — the seeded spots
+// from world.js and fixed golden-angle placement — never Math.random and
+// never the clock, so the frame is identical on every run. Drawn clipped
+// to the disc, so no detail spills past the limb.
+function drawPlanetSurface(ctx, p, s, r, camera) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+  ctx.clip();
+  const spotAt = (i) => {
+    const spot = p.spots[i % p.spots.length];
+    return {
+      x: s.x + Math.cos(spot.angle) * spot.dist * r,
+      y: s.y + Math.sin(spot.angle) * spot.dist * r,
+      r: spot.r * camera.zoom,
+    };
+  };
+  const disc = (x, y, rx, ry, rot, fill) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  switch (p.surface) {
+    case 'lava': {
+      // Cinder: dark basalt, glowing lava cracks, a bright lava pool.
+      ctx.fillStyle = p.dark;
+      ctx.globalAlpha = 0.5;
+      for (let i = 0; i < 3; i++) {
+        const c = spotAt(i);
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, r * 0.4, r * 0.24, i * 0.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      // Three jagged cracks: a wide orange glow pass, then a bright core.
+      for (const a0 of [0.4, 2.5, 4.4]) {
+        let px = s.x + Math.cos(a0) * r * 0.12;
+        let py = s.y + Math.sin(a0) * r * 0.12;
+        let a = a0 + 0.5;
+        const pts = [[px, py]];
+        for (let k = 0; k < 4; k++) {
+          const step = r * 0.22;
+          px += Math.cos(a) * step;
+          py += Math.sin(a) * step;
+          pts.push([px, py]);
+          a += k % 2 === 0 ? 0.55 : -0.4;
+        }
+        for (const [width, color] of [
+          [r * 0.055, 'rgba(255, 122, 46, 0.55)'],
+          [r * 0.022, '#ffd27a'],
+        ]) {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = width;
+          ctx.beginPath();
+          pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+          ctx.stroke();
+        }
+      }
+      // One bright lava pool, low on the disc.
+      disc(s.x + r * 0.18, s.y + r * 0.42, r * 0.26, r * 0.14, 0.2, 'rgba(255, 150, 60, 0.75)');
+      break;
+    }
+    case 'ice': {
+      // Frostfall: a polar cap, pale ice bands, thin cracks, dark sea below.
+      disc(s.x, s.y - r * 0.74, r * 0.78, r * 0.32, 0, 'rgba(255, 255, 255, 0.85)');
+      ctx.fillStyle = 'rgba(180, 220, 245, 0.35)';
+      for (let i = 0; i < 2; i++) {
+        ctx.beginPath();
+        ctx.ellipse(s.x, s.y - r * 0.1 + i * r * 0.34, r * 0.92, r * 0.13, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+      ctx.lineWidth = 1.5;
+      for (const a0 of [0.9, 2.8, 5.1]) {
+        ctx.beginPath();
+        ctx.moveTo(s.x + Math.cos(a0) * r * 0.2, s.y + Math.sin(a0) * r * 0.2);
+        ctx.lineTo(s.x + Math.cos(a0 + 0.5) * r * 0.8, s.y + Math.sin(a0 + 0.5) * r * 0.8);
+        ctx.stroke();
+      }
+      disc(s.x - r * 0.3, s.y + r * 0.62, r * 0.34, r * 0.16, -0.3, 'rgba(93, 125, 148, 0.5)');
+      break;
+    }
+    case 'jungle': {
+      // Verdant: dark continents, lighter canopy, white cloud swirls.
+      ctx.fillStyle = p.dark;
+      ctx.globalAlpha = 0.55;
+      for (let i = 0; i < 3; i++) {
+        const c = spotAt(i);
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, r * 0.36, r * 0.22, i * 0.8 - 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      disc(s.x - r * 0.42, s.y + r * 0.28, r * 0.24, r * 0.15, 0.4, 'rgba(143, 212, 95, 0.4)');
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = r * 0.07;
+      for (const [cx, cy, a0, a1] of [
+        [-0.35, -0.3, 0.4, 2.2],
+        [0.3, 0.05, 3.4, 5.2],
+        [-0.05, 0.55, 1.2, 2.9],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(s.x + cx * r, s.y + cy * r, r * 0.3, a0, a1);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'ocean': {
+      // Brine: wave arcs, cloud wisps, a deep patch where something glints.
+      ctx.strokeStyle = 'rgba(190, 240, 230, 0.4)';
+      ctx.lineWidth = r * 0.045;
+      for (let i = 0; i < 4; i++) {
+        const y = s.y - r * 0.55 + i * r * 0.36;
+        ctx.beginPath();
+        ctx.ellipse(s.x, y, r * 0.7, r * 0.1, (i % 2 === 0 ? 1 : -1) * 0.12, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      disc(s.x + r * 0.3, s.y - r * 0.35, r * 0.3, r * 0.12, 0.25, 'rgba(255, 255, 255, 0.22)');
+      disc(s.x - r * 0.25, s.y + r * 0.4, r * 0.28, r * 0.13, -0.2, 'rgba(255, 255, 255, 0.18)');
+      disc(s.x + r * 0.1, s.y + r * 0.55, r * 0.3, r * 0.15, 0, 'rgba(21, 94, 82, 0.5)');
+      break;
+    }
+    case 'desert': {
+      // Aurel: dune arcs, dark patches, one pale ridge.
+      ctx.fillStyle = p.dark;
+      ctx.globalAlpha = 0.45;
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.ellipse(s.x, s.y - r * 0.45 + i * r * 0.42, r * 0.9, r * 0.12, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      for (let i = 0; i < 2; i++) {
+        const c = spotAt(i);
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, c.r * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(255, 220, 150, 0.4)';
+      ctx.lineWidth = r * 0.05;
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y + r * 0.18, r * 0.75, r * 0.1, 0.1, 0, Math.PI * 2);
+      ctx.stroke();
+      break;
+    }
+    case 'gas': {
+      // Umbra: gas bands and one great storm oval, like a giant's eye.
+      ctx.fillStyle = p.dark;
+      ctx.globalAlpha = 0.5;
+      for (let i = 0; i < 3; i++) {
+        const y = s.y - r * 0.5 + i * r * 0.5;
+        ctx.beginPath();
+        ctx.ellipse(s.x, y, r * 0.92, r * 0.16, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      disc(s.x, s.y - r * 0.32, r * 0.85, r * 0.11, 0, 'rgba(220, 200, 255, 0.35)');
+      disc(s.x + r * 0.24, s.y + r * 0.18, r * 0.3, r * 0.17, -0.15, 'rgba(201, 138, 214, 0.8)');
+      disc(s.x + r * 0.24, s.y + r * 0.18, r * 0.2, r * 0.1, -0.15, 'rgba(138, 90, 180, 0.7)');
+      break;
+    }
+    case 'storm': {
+      // Zephyr: concentric swirl arcs and a bright lightning jag.
+      ctx.strokeStyle = p.dark;
+      ctx.globalAlpha = 0.5;
+      ctx.lineWidth = r * 0.07;
+      for (const [ox, oy, a0, a1] of [
+        [-0.15, -0.1, 0.3, 2.4],
+        [0.1, 0.15, 3.5, 5.6],
+        [0, 0, 1.8, 3.9],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(s.x + ox * r, s.y + oy * r, r * 0.32, a0, a1);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = p.dark;
+      for (let i = 0; i < 2; i++) {
+        ctx.beginPath();
+        ctx.ellipse(s.x, s.y - r * 0.5 + i * r * 0.55, r * 0.9, r * 0.13, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // One lightning jag, bright against the swirl.
+      ctx.strokeStyle = 'rgba(255, 250, 210, 0.85)';
+      ctx.lineWidth = r * 0.02;
+      ctx.beginPath();
+      ctx.moveTo(s.x - r * 0.1, s.y - r * 0.5);
+      ctx.lineTo(s.x + r * 0.08, s.y - r * 0.2);
+      ctx.lineTo(s.x - r * 0.05, s.y + r * 0.05);
+      ctx.lineTo(s.x + r * 0.12, s.y + r * 0.35);
+      ctx.stroke();
+      break;
+    }
+    case 'cratered':
+    default: {
+      // Hollow: craters with lit rims, plus old dark maria.
+      ctx.fillStyle = p.dark;
+      ctx.globalAlpha = 0.45;
+      for (let i = 0; i < 2; i++) {
+        const c = spotAt(i);
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, r * 0.42, r * 0.26, i * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      for (const spot of p.spots) {
+        const sx = s.x + Math.cos(spot.angle) * spot.dist * r;
+        const sy = s.y + Math.sin(spot.angle) * spot.dist * r;
+        const sr = spot.r * camera.zoom;
+        ctx.fillStyle = p.dark;
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.lineWidth = Math.max(1, sr * 0.25);
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, Math.PI * 0.9, Math.PI * 1.6);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      break;
+    }
+  }
+  ctx.restore();
+}
+
 function drawPlanets(ctx, world, camera, game) {
   for (const p of world.planets) {
     const s = toScreen(camera, p.x, p.y);
@@ -247,26 +477,7 @@ function drawPlanets(ctx, world, camera, game) {
     ctx.beginPath();
     ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
     ctx.fill();
-    // Surface: bands or craters, in the planet's own dark shade.
-    ctx.fillStyle = p.dark;
-    ctx.globalAlpha = 0.55;
-    if (p.bands) {
-      for (let i = 0; i < 3; i++) {
-        const y = s.y - r * 0.5 + i * r * 0.5;
-        ctx.beginPath();
-        ctx.ellipse(s.x, y, r * 0.92, r * 0.16, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else {
-      for (const spot of p.spots) {
-        const sx = s.x + Math.cos(spot.angle) * spot.dist * r;
-        const sy = s.y + Math.sin(spot.angle) * spot.dist * r;
-        ctx.beginPath();
-        ctx.arc(sx, sy, spot.r * camera.zoom, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    ctx.globalAlpha = 1;
+    drawPlanetSurface(ctx, p, s, r, camera);
     // Moons, circling slowly.
     for (let m = 0; m < p.moons; m++) {
       const a = game.time * (0.25 + m * 0.12) + m * 2.1;
@@ -383,10 +594,10 @@ function drawShip(ctx, ship, camera, time) {
   ctx.translate(s.x, s.y);
   ctx.rotate(ship.angle + Math.PI / 2);
   // The hull is drawn at the visual scale, not the world zoom: at the
-  // cover's zoom the world-scale hull is a speck, so the Kestrel is painted
+  // cover's zoom the world-scale hull is a speck, so the Vesper is painted
   // larger than she collides. Physics and docking still use SHIP.radius.
   const z = camera.zoom * SHIP.drawScale;
-  // The Kestrel's silhouette: a dart hull, twin pods, gold trim.
+  // The Vesper's silhouette: a dart hull, twin pods, gold trim.
   ctx.fillStyle = '#e8eef5';
   ctx.beginPath();
   ctx.moveTo(0, -20 * z);
@@ -432,7 +643,7 @@ function drawShip(ctx, ship, camera, time) {
   ctx.fillStyle = COLORS.hudText;
   ctx.font = '700 11px ui-monospace, Menlo, Consolas, monospace';
   ctx.textAlign = 'center';
-  ctx.fillText('KESTREL', s.x, s.y + 34);
+  ctx.fillText('VESPER', s.x, s.y + 34);
 }
 
 function drawScanPulse(ctx, game) {
@@ -620,7 +831,7 @@ function drawMinimap(ctx, game) {
   ctx.fillStyle = COLORS.hudDim;
   ctx.font = HUD_SMALL;
   ctx.textAlign = 'left';
-  ctx.fillText('VELA REACH', x + 8, y + 14);
+  ctx.fillText('HALCYON DEEP', x + 8, y + 14);
 }
 
 function drawPrompt(ctx, game) {
@@ -661,7 +872,7 @@ function drawTitle(ctx, game) {
   ctx.textAlign = 'center';
   ctx.fillStyle = COLORS.gold;
   ctx.font = '600 15px ui-monospace, Menlo, Consolas, monospace';
-  ctx.fillText('A SURVEY RUN IN THE VELA REACH', VIEW_W / 2, 128);
+  ctx.fillText('A SURVEY RUN IN THE HALCYON DEEP', VIEW_W / 2, 128);
   ctx.fillStyle = '#f2f7fb';
   ctx.font = TITLE_FONT;
   ctx.fillText('STARFALL SURVEY', VIEW_W / 2, 200);
@@ -671,7 +882,7 @@ function drawTitle(ctx, game) {
   ctx.fillStyle = COLORS.hudText;
   ctx.font = '600 15px ui-monospace, Menlo, Consolas, monospace';
   const lines = [
-    'Scan each world, survey it, and bring the Kestrel home to Hearthgate.',
+    'Scan each world, survey it, and bring the Vesper home to Hearthgate.',
     'Far worlds pay more ore and data — but the tank only holds so much.',
     'Anomalies answer a scan: a fuel cache, a relic beacon, an ion storm.',
   ];
@@ -711,7 +922,7 @@ function drawOver(ctx, game) {
   ctx.fillText('OUT OF FUEL', VIEW_W / 2, 250);
   ctx.fillStyle = COLORS.hudText;
   ctx.font = SUB_FONT;
-  ctx.fillText('The Kestrel drifts silent among the stars.', VIEW_W / 2, 292);
+  ctx.fillText('The Vesper drifts silent among the stars.', VIEW_W / 2, 292);
   ctx.fillStyle = COLORS.hudDim;
   ctx.font = HUD_FONT;
   ctx.fillText(
@@ -735,7 +946,7 @@ function drawWon(ctx, game) {
   ctx.fillText('SURVEY COMPLETE', VIEW_W / 2, 168);
   ctx.fillStyle = COLORS.hudText;
   ctx.font = SUB_FONT;
-  ctx.fillText('All eight worlds surveyed. The Kestrel is home.', VIEW_W / 2, 208);
+  ctx.fillText('All eight worlds surveyed. The Vesper is home.', VIEW_W / 2, 208);
   const rows = [
     ['MISSION TIME', formatClock(game.time)],
     ['ORE COLLECTED', `${game.resources.ore}`],
