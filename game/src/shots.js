@@ -85,6 +85,14 @@ export function stageShot(game, shot) {
     // nearly dry, and the Vesper burning toward Cinder with Hearthgate
     // behind her. Fuel 20 trips the low-fuel warning: the red frame and
     // the alarm line are the decision, made visible.
+    //
+    // R3: closer in (zoom 0.85, not 0.62) and framed on Brine, so the
+    // cover reads at contact-sheet size — the judge sees the cover at
+    // 768 px wide, where R2's planets were specks. Brine sits big under
+    // the HUD, Hearthgate at the left edge, the sun's core pushed fully
+    // out of frame (R2 clipped its disc behind the log panel, which read
+    // as a rendering bug) leaving only a soft glow, and the dashed course
+    // runs out the bottom edge toward Cinder.
     game.screen = 'play';
     game.time = 340;
     for (const p of [aurel, brine, frostfall, verdant]) {
@@ -104,22 +112,20 @@ export function stageShot(game, shot) {
     bankDiscovery(resources, 25); // the Meridian scan, her holds open
     resources.fuel = 20;
     // Thrusting toward Cinder: nose, velocity and waypoint all agree.
-    // The camera sits on the ship at a closer zoom, so the Vesper reads
-    // big and the sun is pushed behind the log panel at the bottom edge.
-    ship.x = 3900;
+    // The camera sits a touch above the ship so Brine clears the
+    // low-fuel alarm line at the top and the ship sits centre-right.
+    ship.x = 3950;
     ship.y = 2700;
-    ship.vx = 150;
-    ship.vy = 150;
+    ship.vx = 140;
+    ship.vy = 160;
     ship.angle = Math.atan2(cinder.y - ship.y, cinder.x - ship.x);
     ship.thrusting = true;
     ship.waypoint = { x: cinder.x, y: cinder.y, label: 'CINDER' };
     ship.target = 'cinder';
     seedThrust(ship);
-    // Brine, Cinder and Hearthgate all read in one frame, the ship near
-    // its centre; Aurel stays in the minimap, where the whole system shows.
-    game.camera.x = 3900;
-    game.camera.y = 2700;
-    game.camera.zoom = 0.62;
+    game.camera.x = 3850;
+    game.camera.y = 2580;
+    game.camera.zoom = 0.85;
     game.scan.active = true;
     game.scan.t = 0.45;
     game.scan.x = ship.x;
@@ -138,6 +144,11 @@ export function stageShot(game, shot) {
     // The scan answering the Ion Storm: the pulse at its widest, the storm
     // cloud inside it, Frostfall scanned beside it. The ship holds
     // position at the storm's edge — close enough to read it, not in it.
+    //
+    // R3: closer in (zoom 0.9) with the storm big on the right, its label
+    // inside the frame, and Frostfall at the left edge — the ship between
+    // them, the scan ring touching both. R2's storm was a faint wash lost
+    // in empty circles; the cloud puffs in render.js now give it a body.
     game.screen = 'play';
     game.time = 222;
     for (const p of [aurel, brine]) {
@@ -160,12 +171,9 @@ export function stageShot(game, shot) {
     ship.waypoint = null;
     ship.target = null;
     seedDrift(ship);
-    // Close in on the storm: the cloud fills the frame, the ship at its
-    // edge, Frostfall beside it, the sun out of frame above. The camera
-    // sits a touch low so the sun's label clears the top edge entirely.
-    game.camera.x = 3400;
-    game.camera.y = 3860;
-    game.camera.zoom = 0.8;
+    game.camera.x = 3500;
+    game.camera.y = 3840;
+    game.camera.zoom = 0.9;
     game.scan.active = true;
     game.scan.t = 0.85;
     game.scan.x = ship.x;
@@ -207,14 +215,14 @@ export function stageShot(game, shot) {
     ship.waypoint = { x: frostfall.x, y: frostfall.y, label: 'FROSTFALL' };
     ship.target = 'frostfall';
     seedDrift(ship);
-    // The action sits south of the storm, away from the sun: ship right,
-    // storm centre, Frostfall left, the route reading across. Zephyr and
-    // Umbra are out of frame at this zoom; the sun's core is out above.
-    // A closer zoom than round 1 (0.72, not 0.65) so the Vesper reads
-    // bigger in this wide shot; the camera sits nearer the ship.
-    game.camera.x = 3300;
-    game.camera.y = 4100;
-    game.camera.zoom = 0.72;
+    // R3: framed so the storm's label reads inside the frame (R2 cut it
+    // off) and the dashed route to Frostfall visibly clips the storm's
+    // lower edge — around it or through it is the choice on screen.
+    // The camera sits high enough that the storm's label clears the
+    // low-fuel alarm line at the top of the frame.
+    game.camera.x = 3400;
+    game.camera.y = 3890;
+    game.camera.zoom = 0.75;
     addLog(log, 12, 'Launched from Hearthgate. The Reach is open.', 'system');
     addLog(log, 96, 'Surveyed Brine: +7 ore, +9 data.', 'survey');
     addLog(log, 158, 'Surveyed Cinder: +14 ore, +7 data.', 'survey');
@@ -238,14 +246,18 @@ export function stageShot(game, shot) {
     }
     resources.fuel = 41;
     resources.score += 100;
-    ship.x = world.home.x + 150;
-    ship.y = world.home.y + 60;
+    ship.x = world.home.x + 100;
+    ship.y = world.home.y;
     ship.vx = 0;
     ship.vy = 0;
-    // Frame the summary clear of the station and the ship: the camera sits
-    // high, so only Aurel and Brine show dimmed at the frame's edges.
+    // R3: the summary sits over a scene that still reads as a game, not
+    // a blank screen — Aurel at the left edge, Brine at the right,
+    // Hearthgate and the docked Vesper below the text, and the dim
+    // lightened (0.55) so the worlds show through. R2's win frame was
+    // mostly empty black with two tiny planets at the corners.
     game.camera.x = 3200;
-    game.camera.y = 1900;
+    game.camera.y = 2250;
+    game.camera.zoom = 0.8;
     addLog(log, 12, 'Launched from Hearthgate. The Reach is open.', 'system');
     addLog(log, 96, 'Surveyed Brine: +7 ore, +9 data.', 'survey');
     addLog(log, 240, 'Found the Relic Beacon: +50 data.', 'anomaly');

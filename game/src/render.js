@@ -147,6 +147,40 @@ function drawAnomalies(ctx, world, camera, time) {
       ctx.beginPath();
       ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
       ctx.fill();
+      // Cloud puffs: overlapping blobs so the storm reads as a cloud, not
+      // a faint wash — at contact-sheet size a bare gradient disappears.
+      // Fixed angles, so the cloud is the same on every frame.
+      const puffAngles = [0.3, 1.5, 2.6, 3.8, 5.0, 5.9];
+      for (let i = 0; i < puffAngles.length; i++) {
+        const a = puffAngles[i];
+        const d = r * (0.42 + (i % 3) * 0.12);
+        const px = p.x + Math.cos(a) * d;
+        const py = p.y + Math.sin(a) * d;
+        const pr = r * 0.42;
+        const pg = ctx.createRadialGradient(px, py, 0, px, py, pr);
+        pg.addColorStop(0, `rgba(150, 80, 220, ${0.22 + 0.08 * pulse})`);
+        pg.addColorStop(1, 'rgba(150, 80, 220, 0)');
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Two lightning jags inside the cloud.
+      ctx.strokeStyle = 'rgba(235, 215, 255, 0.75)';
+      ctx.lineWidth = 1.5;
+      for (const [jx, jy, jlen] of [
+        [-0.25, -0.1, 0.5],
+        [0.2, 0.15, 0.42],
+      ]) {
+        const x0 = p.x + jx * r;
+        const y0 = p.y + jy * r;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x0 + jlen * r * 0.28, y0 + jlen * r * 0.3);
+        ctx.lineTo(x0 - jlen * r * 0.1, y0 + jlen * r * 0.55);
+        ctx.lineTo(x0 + jlen * r * 0.22, y0 + jlen * r * 0.85);
+        ctx.stroke();
+      }
       ctx.strokeStyle = 'rgba(192, 127, 255, 0.7)';
       ctx.setLineDash([8, 7]);
       ctx.beginPath();
@@ -938,7 +972,7 @@ function drawOver(ctx, game) {
 }
 
 function drawWon(ctx, game) {
-  dim(ctx, 0.66);
+  dim(ctx, 0.55);
   const s = game.summary ?? { fuelBonus: 0, timeBonus: 0, total: game.resources.score };
   ctx.textAlign = 'center';
   ctx.fillStyle = COLORS.gold;
