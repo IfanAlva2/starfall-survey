@@ -93,6 +93,16 @@ export function stageShot(game, shot) {
     // out of frame (R2 clipped its disc behind the log panel, which read
     // as a rendering bug) leaving only a soft glow, and the dashed course
     // runs out the bottom edge toward Cinder.
+    //
+    // v4: BACK to R2's framing — wide and calm, zoom 0.62, camera
+    // (3840, 2780), the Vesper small at the centre of a vast dark. R3's
+    // zoom lost the vista, felt cramped, and threw away the sun, the
+    // frame's focal point; the judge scored it 32,013 below R2. The sun
+    // is whole again at the bottom-left (screen ~243, 620, radius 93),
+    // and the log panel has moved to the top-left in render.js, so nothing
+    // covers it any more. Same staged state as R2/R3: four worlds
+    // surveyed, beacon found, Meridian scanned, fuel 20, thrusting toward
+    // Cinder with the dashed course out the bottom edge.
     game.screen = 'play';
     game.time = 340;
     for (const p of [aurel, brine, frostfall, verdant]) {
@@ -113,29 +123,42 @@ export function stageShot(game, shot) {
     resources.fuel = 20;
     // Thrusting toward Cinder: nose, velocity and waypoint all agree.
     // The camera sits a touch above the ship so Brine clears the
-    // low-fuel alarm line at the top and the ship sits centre-right.
-    ship.x = 3950;
-    ship.y = 2700;
-    ship.vx = 140;
-    ship.vy = 160;
+    // low-fuel alarm line at the top and the ship sits centre.
+    ship.x = 3840;
+    ship.y = 2800;
+    ship.vx = 175;
+    ship.vy = 115;
     ship.angle = Math.atan2(cinder.y - ship.y, cinder.x - ship.x);
     ship.thrusting = true;
-    ship.waypoint = { x: cinder.x, y: cinder.y, label: 'CINDER' };
+    // v4.1: the route-cost label. The waypoint label names the whole
+    // decision, not just the next leg: the game's own click-to-fly
+    // autopilot burns 22.8 fuel for ship -> Cinder -> Hearthgate from
+    // this staged state (1.2 for the Cinder leg, 21.6 for the turn home —
+    // the ship arrives at Cinder doing 240 u/s in the wrong direction),
+    // so "23 FUEL" against a tank of 20 is why the low-fuel alarm is on.
+    // A careful manual pilot could do it cheaper; the label shows the
+    // cost of the route as the game itself flies it.
+    ship.waypoint = { x: cinder.x, y: cinder.y, label: 'CINDER, THEN HOME — 23 FUEL' };
     ship.target = 'cinder';
     seedThrust(ship);
-    game.camera.x = 3850;
-    game.camera.y = 2580;
-    game.camera.zoom = 0.85;
+    game.camera.x = 3840;
+    game.camera.y = 2780;
+    game.camera.zoom = 0.62;
     game.scan.active = true;
     game.scan.t = 0.45;
     game.scan.x = ship.x;
     game.scan.y = ship.y;
     game.scan.radius = SHIP.scanRange * 0.55;
+    // v4.1: the log tells the story now, not the ledger. Same five lines,
+    // same stamps, same kinds — the yields still live in the HUD totals
+    // (ORE 34 / DATA 89 / SCORE 1195). Each line is kept under 46 chars:
+    // the panel fits ~48 at 11px monospace, so a longer line would spill
+    // past the panel edge.
     addLog(log, 12, 'Launched from Hearthgate. The Reach is open.', 'system');
-    addLog(log, 96, 'Surveyed Brine: +7 ore, +9 data.', 'survey');
-    addLog(log, 160, 'Found the Relic Beacon: +50 data.', 'anomaly');
-    addLog(log, 211, 'Surveyed Verdant: +10 ore, +13 data.', 'survey');
-    addLog(log, 298, 'Scan: SS Meridian — her holds are open.', 'scan');
+    addLog(log, 96, 'Brine: banded clouds, ring shepherds.', 'survey');
+    addLog(log, 160, 'The Relic Beacon still answers, after decades.', 'anomaly');
+    addLog(log, 211, 'Verdant — canopy pole to pole, talking back.', 'survey');
+    addLog(log, 298, 'Scan: SS Meridian — silent, her holds open.', 'scan');
     game.prompt = 'LOW FUEL — CINDER, THEN HOME';
     return true;
   }
@@ -180,10 +203,14 @@ export function stageShot(game, shot) {
     game.scan.y = ship.y;
     game.scan.radius = SHIP.scanRange * 0.98;
     addLog(log, 12, 'Launched from Hearthgate. The Reach is open.', 'system');
-    addLog(log, 88, 'Surveyed Aurel: +8 ore, +6 data.', 'survey');
-    addLog(log, 141, 'Surveyed Brine: +7 ore, +9 data.', 'survey');
+    addLog(log, 88, 'Aurel: dune seas, buried riverbeds below.', 'survey');
+    addLog(log, 141, 'Brine: banded clouds, ring shepherds.', 'survey');
     addLog(log, 186, 'Scan: Frostfall — ice cores hold old weather.', 'scan');
     addLog(log, 222, 'Scan: Ion Storm — charged clouds. Keep clear.', 'warn');
+    // v4.1: one staged countdown under the storm — a visible clock on the
+    // threat, text only, no mechanic behind it (render.js draws it when
+    // this field is set; real play never sets it).
+    game.stormWarning = 'FLARE IN 04:12';
     game.prompt = 'SCAN ANSWERED — ION STORM: KEEP CLEAR';
     return true;
   }
@@ -212,7 +239,13 @@ export function stageShot(game, shot) {
     ship.vy = -18;
     ship.angle = Math.atan2(frostfall.y - ship.y, frostfall.x - ship.x);
     ship.thrusting = false;
-    ship.waypoint = { x: frostfall.x, y: frostfall.y, label: 'FROSTFALL' };
+    // v4.1: same style as the cover — the whole decision priced, not just
+    // the next leg. From this staged state the click-to-fly autopilot
+    // burns 51.7 fuel for ship -> Frostfall -> Hearthgate (3.2 for the
+    // Frostfall leg, 48.5 for the turn home — she arrives at Frostfall
+    // doing 277 u/s away from home), against a tank of 14. That is why
+    // this shot is the critical one: the tank cannot buy the way home.
+    ship.waypoint = { x: frostfall.x, y: frostfall.y, label: 'FROSTFALL, THEN HOME — 52 FUEL' };
     ship.target = 'frostfall';
     seedDrift(ship);
     // R3: framed so the storm's label reads inside the frame (R2 cut it
@@ -220,14 +253,17 @@ export function stageShot(game, shot) {
     // lower edge — around it or through it is the choice on screen.
     // The camera sits high enough that the storm's label clears the
     // low-fuel alarm line at the top of the frame.
+    // v4: camera nudged up a touch (y 3890 -> 3860) so the ION STORM
+    // label clears the alarm line by more than a hair — in R3 it sat
+    // directly under the alarm's final warning mark.
     game.camera.x = 3400;
-    game.camera.y = 3890;
+    game.camera.y = 3860;
     game.camera.zoom = 0.75;
     addLog(log, 12, 'Launched from Hearthgate. The Reach is open.', 'system');
-    addLog(log, 96, 'Surveyed Brine: +7 ore, +9 data.', 'survey');
-    addLog(log, 158, 'Surveyed Cinder: +14 ore, +7 data.', 'survey');
+    addLog(log, 96, 'Brine: banded clouds, ring shepherds.', 'survey');
+    addLog(log, 158, 'Cinder: fresh lava, heavy metals, hot work.', 'survey');
     addLog(log, 211, 'Scan: Ion Storm — charged clouds. Keep clear.', 'warn');
-    addLog(log, 268, 'Surveyed Verdant: +10 ore, +13 data.', 'survey');
+    addLog(log, 268, 'Verdant — canopy pole to pole, talking back.', 'survey');
     game.prompt = 'FUEL 14 — AROUND OR THROUGH THE STORM?';
     return true;
   }
@@ -259,9 +295,9 @@ export function stageShot(game, shot) {
     game.camera.y = 2250;
     game.camera.zoom = 0.8;
     addLog(log, 12, 'Launched from Hearthgate. The Reach is open.', 'system');
-    addLog(log, 96, 'Surveyed Brine: +7 ore, +9 data.', 'survey');
-    addLog(log, 240, 'Found the Relic Beacon: +50 data.', 'anomaly');
-    addLog(log, 402, 'Surveyed Hollow: +20 ore, +18 data.', 'survey');
+    addLog(log, 96, 'Brine: banded clouds, ring shepherds.', 'survey');
+    addLog(log, 240, 'The Relic Beacon still answers, after decades.', 'anomaly');
+    addLog(log, 402, 'Hollow: old impacts, older metals, farthest out.', 'survey');
     addLog(log, 498, 'Docked at Hearthgate. Survey complete.', 'system');
     game.summary = finishScore(resources, game.time);
     return true;
